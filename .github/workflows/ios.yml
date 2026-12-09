@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-26
+    runs-on: macos-26-intel  # arm64-Runner sind derzeit oft ausgelastet
     steps:
       - uses: actions/checkout@v4
       - name: Xcode

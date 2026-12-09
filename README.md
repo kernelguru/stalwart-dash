@@ -8,7 +8,7 @@ Die Daten kommen ausschließlich über offizielle Schnittstellen von Stalwart:
 | Quelle | Wofür |
 |---|---|
 | Prometheus-Endpoint `/metrics/prometheus` | Zähler und Live-Werte, von VictoriaMetrics alle 15 s abgeholt und 90 Tage gespeichert |
-| JMAP-Management-API `/jmap/` | Login-Prüfung, später Konten, Domains, Queue und Einstellungen |
+| JMAP-Management-API `/jmap/` | Login-Prüfung, Konten, Verteiler, Domains, Queue, Exchange und alle Server-Einstellungen |
 | Telemetrie-Webhooks | Ereignisse (SMTP, Queue, Zustellung, Anmeldung, Sicherheit), signiert per HMAC, in VictoriaLogs 90 Tage gespeichert |
 
 ## Stand
@@ -17,7 +17,7 @@ Die Daten kommen ausschließlich über offizielle Schnittstellen von Stalwart:
 |---|---|---|
 | 1 | Backend, Login mit Stalwart-Admin, Metriken, Übersichts-Dashboard | ✅ |
 | 2 | Mail-Verlauf pro Nachricht (90 Tage), Live-Logs, Sicherheitsseite | ✅ |
-| 3 | Verwaltung: Konten, Postfächer, Domains, Queue, Exchange, Server-Einstellungen | offen |
+| 3 | Verwaltung: Konten, Postfächer, Domains, Queue, Exchange, Server-Einstellungen | ✅ |
 | 4 | iOS-App (SwiftUI, Liquid Glass), Build als unsignierte IPA | offen |
 | 5 | Alerts, Push, Widget | offen |
 
@@ -119,7 +119,20 @@ Anmeldung per Cookie (Web) oder `Authorization: Bearer <token>` (App). Das Token
 | `GET` | `/api/v1/security?range=` | auffällige IPs, Konten, Domains, Sperren |
 | `GET` | `/api/v1/webhook` | Webhook-Status |
 | `POST` | `/api/v1/webhook/setup` | Webhook in Stalwart anlegen/aktualisieren |
+| `POST` | `/api/v1/jmap` | Verwaltungsaufrufe an Stalwart (`{methodCalls}`, nur `x:…`-Methoden, max. 32) |
 | `POST` | `/webhook/stalwart` | Empfang von Stalwart (HMAC, kein Login) |
+
+## Verwaltung
+
+- **Konten & Postfächer:** Benutzer, Gruppen und Verteiler anlegen, bearbeiten, löschen; Passwort, Rolle, Speicherplatz,
+  Aliase und Gruppen. Beim Passwortwechsel wird nur der Passwort-Eintrag ersetzt, App-Passwörter und API-Schlüssel bleiben.
+- **Domains:** Alias-Domains, Catch-all, Plus-Adressen, Relay, Report-Adresse und die von Stalwart erwarteten DNS-Einträge zum Kopieren.
+- **Queue:** wartende Nachrichten mit Status je Empfänger, „Jetzt zustellen“, verwerfen, Queue pausieren/fortsetzen.
+- **Exchange:** EWS/ActiveSync/Autodiscover ein- und ausschalten und Grenzwerte setzen.
+- **Server-Einstellungen:** rund 70 Stalwart-Objekte. Der Editor erzeugt die Felder aus den Daten, die der Server
+  liefert, und hat einen JSON-Modus. Gespeichert werden nur geänderte Felder; danach ggf. „Einstellungen neu laden“.
+
+Alle Änderungen laufen mit den Rechten des angemeldeten Stalwart-Admins und werden im Container-Log protokolliert.
 
 ## Entwicklung
 

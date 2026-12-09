@@ -67,6 +67,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /api/v1/security", s.requireAuth(s.handleSecurity))
 	mux.Handle("GET /api/v1/webhook", s.requireAuth(s.handleWebhookStatus))
 	mux.Handle("POST /api/v1/webhook/setup", s.requireAuth(s.handleWebhookSetup))
+	mux.Handle("POST /api/v1/jmap", s.requireAuth(s.handleJMAP))
 
 	// Empfang der Stalwart-Telemetrie (per HMAC-Signatur geschützt, kein Login).
 	mux.Handle("POST /webhook/stalwart", s.events.WebhookHandler())

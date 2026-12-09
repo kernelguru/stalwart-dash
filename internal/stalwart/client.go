@@ -121,6 +121,46 @@ func (c *Client) JMAP(ctx context.Context, auth string, calls ...Call) ([]Respon
 	return out.MethodResponses, nil
 }
 
+// JMAPRaw reicht bereits geprüfte Methodenaufrufe unverändert an Stalwart
+// weiter und liefert die rohen methodResponses zurück.
+func (c *Client) JMAPRaw(ctx context.Context, auth string, calls json.RawMessage) (json.RawMessage, error) {
+	body, err := json.Marshal(map[string]any{
+		"using":       []string{"urn:ietf:params:jmap:core", "urn:stalwart:jmap"},
+		"methodCalls": calls,
+	})
+	if err != nil {
+		return nil, err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.base+"/jmap/", bytes.NewReader(body))
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Authorization", auth)
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := c.http.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("stalwart nicht erreichbar: %w", err)
+	}
+	defer resp.Body.Close()
+	data, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<20))
+	switch resp.StatusCode {
+	case http.StatusOK:
+	case http.StatusUnauthorized:
+		return nil, ErrUnauthorized
+	case http.StatusForbidden:
+		return nil, ErrForbidden
+	default:
+		return nil, fmt.Errorf("stalwart antwortet mit HTTP %d: %s", resp.StatusCode, truncate(data))
+	}
+	var out struct {
+		MethodResponses json.RawMessage `json:"methodResponses"`
+	}
+	if err := json.Unmarshal(data, &out); err != nil {
+		return nil, fmt.Errorf("JMAP-Antwort nicht lesbar: %w", err)
+	}
+	return out.MethodResponses, nil
+}
+
 // VerifyAdmin prüft, ob die Zugangsdaten gültig sind und Konten verwalten dürfen.
 func (c *Client) VerifyAdmin(ctx context.Context, auth string) error {
 	res, err := c.JMAP(ctx, auth, Call{Name: "x:Account/query", Args: map[string]any{"limit": 1}, ID: "c1"})

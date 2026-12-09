@@ -7,8 +7,17 @@ import Placeholder from './pages/Placeholder.jsx';
 import Mails from './pages/Mails.jsx';
 import Logs from './pages/Logs.jsx';
 import Security from './pages/Security.jsx';
+import Accounts from './pages/Accounts.jsx';
+import Domains from './pages/Domains.jsx';
+import Queue from './pages/Queue.jsx';
+import Exchange from './pages/Exchange.jsx';
+import Settings from './pages/Settings.jsx';
+import { ToastProvider } from './components/ui.jsx';
 
-const PAGES = { '/': Overview, '/mails': Mails, '/logs': Logs, '/security': Security };
+const PAGES = {
+  '/': Overview, '/mails': Mails, '/logs': Logs, '/security': Security,
+  '/queue': Queue, '/accounts': Accounts, '/domains': Domains, '/exchange': Exchange, '/settings': Settings,
+};
 import { ROUTES } from './routes.js';
 
 const usePath = () => {
@@ -51,8 +60,10 @@ export default function App() {
 
   const route = ROUTES.find((r) => r.path === path) || ROUTES[0];
   return (
+    <ToastProvider>
     <Layout me={me} route={route} navigate={navigate} onLogout={logout}>
       {PAGES[route.path] ? (() => { const P = PAGES[route.path]; return <P key={route.path} />; })() : <Placeholder route={route} />}
     </Layout>
+    </ToastProvider>
   );
 }

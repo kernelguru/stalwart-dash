@@ -1,0 +1,41 @@
+services:
+  stalwart-dash:
+    image: ghcr.io/kernelguru/stalwart-dash:latest
+    build: .
+    container_name: stalwart-dash
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      VM_URL: http://victoriametrics:8428
+    # Caddy läuft auf dem Host: nur lokal veröffentlichen.
+    # Läuft Caddy selbst in Docker, diese Zeile entfernen und unten das Netzwerk eintragen.
+    ports:
+      - "127.0.0.1:8090:8080"
+    depends_on:
+      - victoriametrics
+    networks:
+      - default
+      # - caddy
+
+  victoriametrics:
+    image: victoriametrics/victoria-metrics:latest
+    container_name: stalwart-dash-vm
+    restart: unless-stopped
+    env_file: .env
+    command:
+      - -storageDataPath=/storage
+      - -retentionPeriod=90d
+      - -promscrape.config=/etc/vm/scrape.yml
+      - -httpListenAddr=:8428
+    volumes:
+      - vm-data:/storage
+      - ./deploy/scrape.yml:/etc/vm/scrape.yml:ro
+    networks:
+      - default
+
+volumes:
+  vm-data:
+
+# networks:
+#   caddy:
+#     external: true

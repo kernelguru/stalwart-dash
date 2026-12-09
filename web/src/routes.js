@@ -1,0 +1,17 @@
+import {
+  LuLayoutDashboard, LuMailSearch, LuScrollText, LuShieldCheck, LuInbox,
+  LuUsers, LuGlobe, LuSettings2, LuSmartphone,
+} from 'react-icons/lu';
+
+// milestone: ab welchem Meilenstein der Bereich fertig ist (null = schon da).
+export const ROUTES = [
+  { path: '/', label: 'Übersicht', icon: LuLayoutDashboard, milestone: null },
+  { path: '/mails', label: 'Mail-Verlauf', icon: LuMailSearch, milestone: 2, text: 'Jede Mail mit Absender, Empfänger, Zeitpunkt, Status und Weg durch den Server – durchsuchbar über 90 Tage.' },
+  { path: '/logs', label: 'Live-Logs', icon: LuScrollText, milestone: 2, text: 'Alle Stalwart-Ereignisse live, mit Filter nach Level, Ereignistyp, IP und Konto.' },
+  { path: '/security', label: 'Sicherheit', icon: LuShieldCheck, milestone: 2, text: 'Geblockte IPs, Auth-Sperren, fehlgeschlagene Logins und DMARC/SPF/DKIM im Detail.' },
+  { path: '/queue', label: 'Queue', icon: LuInbox, milestone: 3, text: 'Wartende Nachrichten ansehen, sofort zustellen, verschieben oder löschen.' },
+  { path: '/accounts', label: 'Konten & Postfächer', icon: LuUsers, milestone: 3, text: 'Benutzer, Gruppen, Aliase, Quotas und Passwörter verwalten.' },
+  { path: '/domains', label: 'Domains', icon: LuGlobe, milestone: 3, text: 'Domains anlegen, DKIM-Schlüssel und DNS-Einträge prüfen.' },
+  { path: '/exchange', label: 'Exchange', icon: LuSmartphone, milestone: 3, text: 'Exchange/ActiveSync-Einstellungen, Autodiscover und verbundene Geräte.' },
+  { path: '/settings', label: 'Server-Einstellungen', icon: LuSettings2, milestone: 3, text: 'Alle Stalwart-Einstellungen, automatisch aus dem Schema der Server-Version erzeugt.' },
+];

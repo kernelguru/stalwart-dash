@@ -1,0 +1,11 @@
+# Variante A: Caddy läuft auf dem Host
+dash.klemenz.me {
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:8090
+}
+
+# Variante B: Caddy läuft in Docker im Netzwerk "caddy"
+# dash.klemenz.me {
+# 	encode zstd gzip
+# 	reverse_proxy stalwart-dash:8080
+# }

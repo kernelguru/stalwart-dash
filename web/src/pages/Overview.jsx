@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   LuArrowDownRight, LuArrowUpRight, LuInbox, LuMailCheck, LuMailX, LuShieldAlert,
-  LuSend, LuRefreshCw, LuTriangleAlert, LuActivity, LuShieldCheck, LuBan, LuFingerprint,
+  LuSend, LuRefreshCw, LuTriangleAlert, LuActivity, LuShieldCheck, LuBan, LuFingerprint, LuGauge,
 } from 'react-icons/lu';
 import { api } from '../api.js';
 import { AreaChart, BarList, RatioBar, Sparkline } from '../components/charts.jsx';
@@ -24,7 +24,7 @@ const TRAFFIC_ICONS = {
 };
 
 // Bei Ablehnungen/Spam/Fehlern ist ein Anstieg schlecht.
-const BAD_UP = new Set(['spam', 'rejected', 'failed', 'authFailed', 'ipBlocked', 'bans', 'unauthorized']);
+const BAD_UP = new Set(['spam', 'rejected', 'failed', 'authFailed', 'ipBlocked', 'bans', 'unauthorized', 'rateLimit']);
 
 const RANGES = [
   { key: '24h', label: '24 Std.' },
@@ -196,6 +196,7 @@ export default function Overview() {
               ['ipBlocked', LuBan],
               ['bans', LuShieldAlert],
               ['unauthorized', LuTriangleAlert],
+              ['rateLimit', LuGauge],
               ['authOk', LuShieldCheck],
             ].map(([k, Icon]) => sec[k] && (
               <div key={k} className="sec-row">

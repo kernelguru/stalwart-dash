@@ -428,3 +428,18 @@ func (s *Service) BansSince(ctx context.Context, since time.Time) ([]Event, erro
 	q := join(timeRange(since, time.Now().Add(time.Minute)), inFilter(FEvent, types)) + " | sort by (_time) asc"
 	return s.VL.Query(ctx, q, 200)
 }
+
+// CountByEvent zählt Ereignisse je Typ im Zeitraum.
+func (s *Service) CountByEvent(ctx context.Context, start, end time.Time, types []string) (map[string]float64, error) {
+	q := join(timeRange(start, end), inFilter(FEvent, types)) + " | stats by (event) count() hits"
+	rows, err := s.VL.Query(ctx, q, 0)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]float64{}
+	for _, r := range rows {
+		n, _ := strconv.ParseFloat(r["hits"], 64)
+		out[r[FEvent]] = n
+	}
+	return out, nil
+}

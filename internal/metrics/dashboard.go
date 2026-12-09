@@ -118,6 +118,7 @@ func (d *Dashboard) Overview(ctx context.Context) *Overview {
 		{Key: "ipBlocked", Label: "Geblockte IPs"},
 		{Key: "bans", Label: "Auth-Sperren"},
 		{Key: "unauthorized", Label: "Unberechtigte Zugriffe"},
+		{Key: "rateLimit", Label: "Ratenlimit erreicht"},
 	}
 	o.MailAuth = []Card{
 		{Key: "dmarcPass", Label: "DMARC bestanden"},
@@ -157,13 +158,19 @@ func (d *Dashboard) Overview(ctx context.Context) *Overview {
 	for i := range o.Live {
 		jobs = append(jobs, q{&o.Live[i], liveQ[i], ""})
 	}
-	secM := []string{"auth_failed_total", "auth_success_total", "security_ip_blocked_total", "security_authentication_ban_total", "security_unauthorized_total"}
+	// Namen wie von Stalwart 1.2 exportiert (Metriken erscheinen erst nach dem ersten Ereignis).
+	secM := []string{"auth_failed_total", "auth_success_total", "security_ip_blocked_total",
+		"(security_authentication_ban|security_abuse_ban|security_scan_ban|security_loiter_ban)_total",
+		"(security_unauthorized|security_ip_unauthorized)_total",
+		"(smtp_rate_limit_exceeded|smtp_concurrency_limit_exceeded|queue_rate_limit_exceeded)_total"}
 	for i := range o.Security {
 		jobs = append(jobs, q{&o.Security[i], d.increase(secM[i], "24h", ""), d.increase(secM[i], "24h", "24h")})
 	}
 	// SPF: Name in der Doku nicht eindeutig, daher beide möglichen Varianten.
-	authM := []string{"dmarc_pass_total", "dmarc_fail_total", "dkim_pass_total", "dkim_fail_total",
-		"(spf_pass_total|smtp_spf_from_pass_total)", "(spf_fail_total|smtp_spf_from_fail_total)"}
+	authM := []string{
+		"(smtp_dmarc_pass|dmarc_pass)_total", "(smtp_dmarc_fail|dmarc_fail)_total",
+		"(smtp_dkim_pass|dkim_pass)_total", "(smtp_dkim_fail|dkim_fail)_total",
+		"(smtp_spf_from_pass|spf_pass)_total", "(smtp_spf_from_fail|spf_fail)_total"}
 	for i := range o.MailAuth {
 		jobs = append(jobs, q{&o.MailAuth[i], d.increase(authM[i], "24h", ""), ""})
 	}

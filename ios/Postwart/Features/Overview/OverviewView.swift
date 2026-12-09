@@ -12,7 +12,7 @@ struct OverviewView: View {
     private let ranges = [("24h", "24 Std."), ("7d", "7 Tage"), ("30d", "30 Tage"), ("90d", "90 Tage")]
     private let icons = ["received": "tray.and.arrow.down", "spam": "exclamationmark.shield",
                          "rejected": "xmark.octagon", "delivered": "paperplane", "failed": "exclamationmark.triangle"]
-    private static let badUp: Set<String> = ["spam", "rejected", "failed", "authFailed", "ipBlocked", "bans", "unauthorized"]
+    private static let badUp: Set<String> = ["spam", "rejected", "failed", "authFailed", "ipBlocked", "bans", "unauthorized", "rateLimit"]
 
     var body: some View {
         ScrollView {

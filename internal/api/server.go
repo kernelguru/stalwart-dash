@@ -254,7 +254,9 @@ func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request, _ *session
 func (s *Server) handleOverview(w http.ResponseWriter, r *http.Request, _ *session.Session) {
 	ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
 	defer cancel()
-	writeJSON(w, http.StatusOK, s.dash.Overview(ctx))
+	o := s.dash.Overview(ctx)
+	s.mergeEventCounts(ctx, o)
+	writeJSON(w, http.StatusOK, o)
 }
 
 func (s *Server) handleTimeseries(w http.ResponseWriter, r *http.Request, _ *session.Session) {

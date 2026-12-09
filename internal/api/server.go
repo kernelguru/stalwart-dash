@@ -14,6 +14,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/kernelguru/stalwart-dash/internal/alerts"
 	"github.com/kernelguru/stalwart-dash/internal/config"
 	"github.com/kernelguru/stalwart-dash/internal/events"
 	"github.com/kernelguru/stalwart-dash/internal/metrics"
@@ -30,6 +31,7 @@ type Server struct {
 	vm       *metrics.VM
 	dash     *metrics.Dashboard
 	events   *events.Service
+	alerts   *alerts.Watcher
 	static   fs.FS
 	limiter  *loginLimiter
 	version  string
@@ -37,18 +39,27 @@ type Server struct {
 
 func New(cfg *config.Config, static fs.FS, version string) *Server {
 	vm := metrics.NewVM(cfg.VMURL)
+	st := stalwart.New(cfg.StalwartURL, cfg.StalwartInsecure)
+	ev := events.NewService(cfg.VLURL, cfg.WebhookSecret)
 	return &Server{
 		cfg:      cfg,
 		sessions: session.NewStore(cfg.SessionTTL),
-		stalwart: stalwart.New(cfg.StalwartURL, cfg.StalwartInsecure),
+		stalwart: st,
 		vm:       vm,
 		dash:     metrics.NewDashboard(vm, cfg.MetricPrefix, cfg.ScrapeJob),
-		events:   events.NewService(cfg.VLURL, cfg.WebhookSecret),
-		static:   static,
-		limiter:  newLoginLimiter(5, time.Minute),
-		version:  version,
+		events:   ev,
+		alerts: alerts.New(cfg.DataDir, alerts.Deps{
+			Stalwart: st, VM: vm, Events: ev, Prefix: cfg.MetricPrefix,
+			ScrapeJob: cfg.ScrapeJob, PublicURL: cfg.PublicURL,
+		}, cfg.GotifyURL, cfg.GotifyToken),
+		static:  static,
+		limiter: newLoginLimiter(5, time.Minute),
+		version: version,
 	}
 }
+
+// StartBackground startet den Alarm-Wächter.
+func (s *Server) StartBackground(ctx context.Context) { go s.alerts.Run(ctx) }
 
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
@@ -68,6 +79,9 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /api/v1/webhook", s.requireAuth(s.handleWebhookStatus))
 	mux.Handle("POST /api/v1/webhook/setup", s.requireAuth(s.handleWebhookSetup))
 	mux.Handle("POST /api/v1/jmap", s.requireAuth(s.handleJMAP))
+	mux.Handle("GET /api/v1/alerts", s.requireAuth(s.handleAlerts))
+	mux.Handle("PUT /api/v1/alerts", s.requireAuth(s.handleAlertsUpdate))
+	mux.Handle("POST /api/v1/alerts/test", s.requireAuth(s.handleAlertsTest))
 
 	// Empfang der Stalwart-Telemetrie (per HMAC-Signatur geschützt, kein Login).
 	mux.Handle("POST /webhook/stalwart", s.events.WebhookHandler())

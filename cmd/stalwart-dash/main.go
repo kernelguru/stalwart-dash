@@ -37,9 +37,14 @@ func main() {
 		os.Exit(1)
 	}
 
+	app := api.New(cfg, web.Dist(), version)
+	bg, stopBg := context.WithCancel(context.Background())
+	defer stopBg()
+	app.StartBackground(bg)
+
 	srv := &http.Server{
 		Addr:              cfg.ListenAddr,
-		Handler:           api.New(cfg, web.Dist(), version).Handler(),
+		Handler:           app.Handler(),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       30 * time.Second,
 		WriteTimeout:      60 * time.Second,

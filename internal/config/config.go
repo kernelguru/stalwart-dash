@@ -16,6 +16,10 @@ type Config struct {
 	VMURL            string        // VictoriaMetrics, z. B. http://victoriametrics:8428
 	VLURL            string        // VictoriaLogs, z. B. http://victorialogs:9428
 	WebhookSecret    string        // HMAC-Schlüssel für die Stalwart-Webhooks
+	DataDir          string        // Ablage für Alarm-Einstellungen
+	GotifyURL        string        // Vorgabe für Gotify, in der Oberfläche änderbar
+	GotifyToken      string        // App-Token von Gotify
+	PublicURL        string        // Adresse des Dashboards für Links in Alarmen
 	MetricPrefix     string        // Präfix der Stalwart-Metriken, Standard "stalwart_"
 	ScrapeJob        string        // job-Label des Scrapes in VictoriaMetrics
 	SessionTTL       time.Duration // Gültigkeit einer Anmeldung
@@ -31,6 +35,10 @@ func Load() (*Config, error) {
 		VMURL:            strings.TrimRight(env("VM_URL", "http://victoriametrics:8428"), "/"),
 		VLURL:            strings.TrimRight(env("VL_URL", "http://victorialogs:9428"), "/"),
 		WebhookSecret:    env("WEBHOOK_SECRET", ""),
+		DataDir:          env("DATA_DIR", "/data"),
+		GotifyURL:        strings.TrimRight(env("GOTIFY_URL", ""), "/"),
+		GotifyToken:      env("GOTIFY_TOKEN", ""),
+		PublicURL:        strings.TrimRight(env("PUBLIC_URL", ""), "/"),
 		MetricPrefix:     env("METRIC_PREFIX", "stalwart_"),
 		ScrapeJob:        env("SCRAPE_JOB", "stalwart"),
 		CookieSecure:     envBool("COOKIE_SECURE", true),

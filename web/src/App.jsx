@@ -12,11 +12,12 @@ import Domains from './pages/Domains.jsx';
 import Queue from './pages/Queue.jsx';
 import Exchange from './pages/Exchange.jsx';
 import Settings from './pages/Settings.jsx';
+import Alerts from './pages/Alerts.jsx';
 import { ToastProvider } from './components/ui.jsx';
 
 const PAGES = {
   '/': Overview, '/mails': Mails, '/logs': Logs, '/security': Security,
-  '/queue': Queue, '/accounts': Accounts, '/domains': Domains, '/exchange': Exchange, '/settings': Settings,
+  '/alerts': Alerts, '/queue': Queue, '/accounts': Accounts, '/domains': Domains, '/exchange': Exchange, '/settings': Settings,
 };
 import { ROUTES } from './routes.js';
 

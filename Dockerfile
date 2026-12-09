@@ -15,11 +15,14 @@ COPY internal ./internal
 COPY web/embed.go ./web/embed.go
 COPY --from=web /web/dist ./web/dist
 ARG VERSION=dev
-RUN CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=${VERSION}" -o /out/stalwart-dash ./cmd/stalwart-dash
+RUN mkdir -p /out/data && CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=${VERSION}" -o /out/stalwart-dash ./cmd/stalwart-dash
 
 # ---------- Laufzeit ----------
 FROM gcr.io/distroless/static-debian12:nonroot
 COPY --from=build /out/stalwart-dash /stalwart-dash
+# Ablage für Alarm-Einstellungen (als Volume einbinden)
+COPY --from=build --chown=65532:65532 /out/data /data
+VOLUME /data
 EXPOSE 8080
 USER nonroot
 HEALTHCHECK --interval=30s --timeout=5s --retries=3 CMD ["/stalwart-dash", "healthcheck"]

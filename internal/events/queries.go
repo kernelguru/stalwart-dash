@@ -421,3 +421,10 @@ func uniq(in []string) []string {
 	}
 	return out
 }
+
+// BansSince liefert IP-Sperren nach dem angegebenen Zeitpunkt (älteste zuerst).
+func (s *Service) BansSince(ctx context.Context, since time.Time) ([]Event, error) {
+	types := []string{"security.authentication-ban", "security.abuse-ban", "security.scan-ban", "security.loiter-ban"}
+	q := join(timeRange(since, time.Now().Add(time.Minute)), inFilter(FEvent, types)) + " | sort by (_time) asc"
+	return s.VL.Query(ctx, q, 200)
+}

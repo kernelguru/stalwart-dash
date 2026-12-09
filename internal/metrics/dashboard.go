@@ -52,6 +52,9 @@ func (d *Dashboard) sel(metric string) string {
 		}
 		return fmt.Sprintf(`{__name__=~"%s"}`, strings.Join(names, "|"))
 	}
+	if strings.Contains(metric, "(") { // Alternativen als Regex
+		return fmt.Sprintf(`{__name__=~"%s%s"}`, d.prefix, metric)
+	}
 	return d.prefix + metric
 }
 
@@ -158,7 +161,9 @@ func (d *Dashboard) Overview(ctx context.Context) *Overview {
 	for i := range o.Security {
 		jobs = append(jobs, q{&o.Security[i], d.increase(secM[i], "24h", ""), d.increase(secM[i], "24h", "24h")})
 	}
-	authM := []string{"dmarc_pass_total", "dmarc_fail_total", "dkim_pass_total", "dkim_fail_total", "spf_pass_total", "spf_fail_total"}
+	// SPF: Name in der Doku nicht eindeutig, daher beide möglichen Varianten.
+	authM := []string{"dmarc_pass_total", "dmarc_fail_total", "dkim_pass_total", "dkim_fail_total",
+		"(spf_pass_total|smtp_spf_from_pass_total)", "(spf_fail_total|smtp_spf_from_fail_total)"}
 	for i := range o.MailAuth {
 		jobs = append(jobs, q{&o.MailAuth[i], d.increase(authM[i], "24h", ""), ""})
 	}

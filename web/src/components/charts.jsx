@@ -166,11 +166,11 @@ export function RatioBar({ pass, fail, label }) {
   );
 }
 
-export function BarList({ items, color }) {
+export function BarList({ items, color, single = false }) {
   const max = Math.max(1, ...items.map((i) => i.value));
   const sorted = [...items].sort((a, b) => b.value - a.value);
   return (
-    <div className="barlist">
+    <div className={`barlist ${single ? 'single' : ''}`}>
       {sorted.map((i) => (
         <div key={i.key} className={`bar-row ${i.value === 0 ? 'zero' : ''}`}>
           <div className="bar-fill" style={{ width: `${(i.value / max) * 100}%`, background: color }} />

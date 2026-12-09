@@ -14,6 +14,8 @@ type Config struct {
 	StalwartURL      string        // Basis-URL von Stalwart, z. B. https://mail.klemenz.me
 	StalwartInsecure bool          // TLS-Zertifikat von Stalwart nicht prüfen (nur für interne Self-Signed-Setups)
 	VMURL            string        // VictoriaMetrics, z. B. http://victoriametrics:8428
+	VLURL            string        // VictoriaLogs, z. B. http://victorialogs:9428
+	WebhookSecret    string        // HMAC-Schlüssel für die Stalwart-Webhooks
 	MetricPrefix     string        // Präfix der Stalwart-Metriken, Standard "stalwart_"
 	ScrapeJob        string        // job-Label des Scrapes in VictoriaMetrics
 	SessionTTL       time.Duration // Gültigkeit einer Anmeldung
@@ -27,6 +29,8 @@ func Load() (*Config, error) {
 		StalwartURL:      strings.TrimRight(env("STALWART_URL", ""), "/"),
 		StalwartInsecure: envBool("STALWART_INSECURE_TLS", false),
 		VMURL:            strings.TrimRight(env("VM_URL", "http://victoriametrics:8428"), "/"),
+		VLURL:            strings.TrimRight(env("VL_URL", "http://victorialogs:9428"), "/"),
+		WebhookSecret:    env("WEBHOOK_SECRET", ""),
 		MetricPrefix:     env("METRIC_PREFIX", "stalwart_"),
 		ScrapeJob:        env("SCRAPE_JOB", "stalwart"),
 		CookieSecure:     envBool("COOKIE_SECURE", true),

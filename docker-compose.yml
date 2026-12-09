@@ -7,12 +7,14 @@ services:
     env_file: .env
     environment:
       VM_URL: http://victoriametrics:8428
+      VL_URL: http://victorialogs:9428
     # Caddy läuft auf dem Host: nur lokal veröffentlichen.
     # Läuft Caddy selbst in Docker, diese Zeile entfernen und unten das Netzwerk eintragen.
     ports:
       - "127.0.0.1:8090:8080"
     depends_on:
       - victoriametrics
+      - victorialogs
     networks:
       - default
       # - caddy
@@ -33,8 +35,22 @@ services:
     networks:
       - default
 
+  victorialogs:
+    image: victoriametrics/victoria-logs:latest
+    container_name: stalwart-dash-vl
+    restart: unless-stopped
+    command:
+      - -storageDataPath=/vlogs
+      - -retentionPeriod=90d
+      - -httpListenAddr=:9428
+    volumes:
+      - vl-data:/vlogs
+    networks:
+      - default
+
 volumes:
   vm-data:
+  vl-data:
 
 # networks:
 #   caddy:

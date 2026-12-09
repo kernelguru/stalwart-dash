@@ -4,6 +4,11 @@ import Login from './pages/Login.jsx';
 import Layout from './components/Layout.jsx';
 import Overview from './pages/Overview.jsx';
 import Placeholder from './pages/Placeholder.jsx';
+import Mails from './pages/Mails.jsx';
+import Logs from './pages/Logs.jsx';
+import Security from './pages/Security.jsx';
+
+const PAGES = { '/': Overview, '/mails': Mails, '/logs': Logs, '/security': Security };
 import { ROUTES } from './routes.js';
 
 const usePath = () => {
@@ -47,7 +52,7 @@ export default function App() {
   const route = ROUTES.find((r) => r.path === path) || ROUTES[0];
   return (
     <Layout me={me} route={route} navigate={navigate} onLogout={logout}>
-      {route.path === '/' ? <Overview /> : <Placeholder route={route} />}
+      {PAGES[route.path] ? (() => { const P = PAGES[route.path]; return <P key={route.path} />; })() : <Placeholder route={route} />}
     </Layout>
   );
 }

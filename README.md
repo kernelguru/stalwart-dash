@@ -9,14 +9,14 @@ Die Daten kommen ausschließlich über offizielle Schnittstellen von Stalwart:
 |---|---|
 | Prometheus-Endpoint `/metrics/prometheus` | Zähler und Live-Werte, von VictoriaMetrics alle 15 s abgeholt und 90 Tage gespeichert |
 | JMAP-Management-API `/jmap/` | Login-Prüfung, später Konten, Domains, Queue und Einstellungen |
-| Telemetrie-Webhooks *(Meilenstein 2)* | Verlauf jeder einzelnen Mail und Live-Logs |
+| Telemetrie-Webhooks | Ereignisse (SMTP, Queue, Zustellung, Anmeldung, Sicherheit), signiert per HMAC, in VictoriaLogs 90 Tage gespeichert |
 
 ## Stand
 
 | Meilenstein | Inhalt | Status |
 |---|---|---|
 | 1 | Backend, Login mit Stalwart-Admin, Metriken, Übersichts-Dashboard | ✅ |
-| 2 | Mail-Verlauf pro Nachricht (90 Tage), Live-Logs, Sicherheitsseite | offen |
+| 2 | Mail-Verlauf pro Nachricht (90 Tage), Live-Logs, Sicherheitsseite | ✅ |
 | 3 | Verwaltung: Konten, Postfächer, Domains, Queue, Exchange, Server-Einstellungen | offen |
 | 4 | iOS-App (SwiftUI, Liquid Glass), Build als unsignierte IPA | offen |
 | 5 | Alerts, Push, Widget | offen |
@@ -63,7 +63,19 @@ dash.klemenz.me {
 Läuft Caddy selbst in Docker, siehe `deploy/Caddyfile.example` und das auskommentierte Netzwerk in
 `docker-compose.yml`.
 
-### 5. Anmelden
+### 5. Webhook für Mail-Verlauf und Logs
+
+In der `.env` ein `WEBHOOK_SECRET` setzen (z. B. `openssl rand -hex 32`) und den Container neu starten.
+Dann im Dashboard unter **Mail-Verlauf** auf **In Stalwart einrichten** klicken. Das Dashboard legt per JMAP
+(`x:WebHook/set`) einen Webhook in Stalwart an:
+
+- Ziel `https://dash.klemenz.me/webhook/stalwart` (änderbar, im selben Docker-Netz auch `http://stalwart-dash:8080/webhook/stalwart`)
+- Level `debug`, aber nur die benötigten Ereignistypen (`eventsPolicy: include`)
+- Signatur per HMAC-SHA256 mit `WEBHOOK_SECRET`; unsignierte oder falsch signierte Anfragen lehnt das Dashboard ab
+
+Manuell geht es auch in der Stalwart-WebUI unter **Einstellungen › Telemetrie › Webhooks** mit denselben Werten.
+
+### 6. Anmelden
 
 `https://dash.klemenz.me` öffnen und mit dem **Stalwart-Admin-Konto** anmelden. Das Dashboard prüft die
 Zugangsdaten direkt bei Stalwart (`x:Account/query`); nur Konten mit Verwaltungsrechten kommen rein.
@@ -79,6 +91,8 @@ Nach 5 Fehlversuchen pro Minute und IP wird der Login kurz gesperrt.
 | `STALWART_URL` | – | Basis-URL von Stalwart |
 | `STALWART_INSECURE_TLS` | `false` | TLS-Prüfung abschalten (nur intern) |
 | `VM_URL` | `http://victoriametrics:8428` | VictoriaMetrics |
+| `VL_URL` | `http://victorialogs:9428` | VictoriaLogs |
+| `WEBHOOK_SECRET` | – | HMAC-Schlüssel für die Stalwart-Webhooks |
 | `METRIC_PREFIX` | `stalwart_` | Präfix der Metriknamen |
 | `SCRAPE_JOB` | `stalwart` | `job` aus `deploy/scrape.yml` |
 | `SESSION_TTL` | `12h` | Gültigkeit der Anmeldung |
@@ -98,6 +112,14 @@ Anmeldung per Cookie (Web) oder `Authorization: Bearer <token>` (App). Das Token
 | `GET` | `/api/v1/status` | Erreichbarkeit von Stalwart und VictoriaMetrics |
 | `GET` | `/api/v1/overview` | Kennzahlen der letzten 24 h inkl. Vortag |
 | `GET` | `/api/v1/timeseries?range=24h\|7d\|30d\|90d` | Verläufe für das Diagramm |
+| `GET` | `/api/v1/mails?range=&q=&direction=&status=&before=` | Mail-Verlauf |
+| `GET` | `/api/v1/mails/detail?queueId=&spanId=&t=` | alle Ereignisse einer Mail |
+| `GET` | `/api/v1/events/live?since=` | Live-Ereignisse (Sequenznummer) |
+| `GET` | `/api/v1/events?range=&q=&groups=` | Ereignissuche |
+| `GET` | `/api/v1/security?range=` | auffällige IPs, Konten, Domains, Sperren |
+| `GET` | `/api/v1/webhook` | Webhook-Status |
+| `POST` | `/api/v1/webhook/setup` | Webhook in Stalwart anlegen/aktualisieren |
+| `POST` | `/webhook/stalwart` | Empfang von Stalwart (HMAC, kein Login) |
 
 ## Entwicklung
 

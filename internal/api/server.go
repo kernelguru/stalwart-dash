@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/kernelguru/stalwart-dash/internal/config"
+	"github.com/kernelguru/stalwart-dash/internal/events"
 	"github.com/kernelguru/stalwart-dash/internal/metrics"
 	"github.com/kernelguru/stalwart-dash/internal/session"
 	"github.com/kernelguru/stalwart-dash/internal/stalwart"
@@ -28,6 +29,7 @@ type Server struct {
 	stalwart *stalwart.Client
 	vm       *metrics.VM
 	dash     *metrics.Dashboard
+	events   *events.Service
 	static   fs.FS
 	limiter  *loginLimiter
 	version  string
@@ -41,6 +43,7 @@ func New(cfg *config.Config, static fs.FS, version string) *Server {
 		stalwart: stalwart.New(cfg.StalwartURL, cfg.StalwartInsecure),
 		vm:       vm,
 		dash:     metrics.NewDashboard(vm, cfg.MetricPrefix, cfg.ScrapeJob),
+		events:   events.NewService(cfg.VLURL, cfg.WebhookSecret),
 		static:   static,
 		limiter:  newLoginLimiter(5, time.Minute),
 		version:  version,
@@ -57,6 +60,16 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /api/v1/status", s.requireAuth(s.handleStatus))
 	mux.Handle("GET /api/v1/overview", s.requireAuth(s.handleOverview))
 	mux.Handle("GET /api/v1/timeseries", s.requireAuth(s.handleTimeseries))
+	mux.Handle("GET /api/v1/mails", s.requireAuth(s.handleMails))
+	mux.Handle("GET /api/v1/mails/detail", s.requireAuth(s.handleMailDetail))
+	mux.Handle("GET /api/v1/events", s.requireAuth(s.handleSearch))
+	mux.Handle("GET /api/v1/events/live", s.requireAuth(s.handleLive))
+	mux.Handle("GET /api/v1/security", s.requireAuth(s.handleSecurity))
+	mux.Handle("GET /api/v1/webhook", s.requireAuth(s.handleWebhookStatus))
+	mux.Handle("POST /api/v1/webhook/setup", s.requireAuth(s.handleWebhookSetup))
+
+	// Empfang der Stalwart-Telemetrie (per HMAC-Signatur geschützt, kein Login).
+	mux.Handle("POST /webhook/stalwart", s.events.WebhookHandler())
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, _ *http.Request) {
 		writeError(w, http.StatusNotFound, "Unbekannter API-Pfad")
 	})
@@ -189,9 +202,17 @@ func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request, _ *session
 		OK    bool   `json:"ok"`
 		Error string `json:"error,omitempty"`
 	}
-	var st, vm comp
+	var st, vm, vl comp
 	var wg sync.WaitGroup
-	wg.Add(2)
+	wg.Add(3)
+	go func() {
+		defer wg.Done()
+		if err := s.events.VL.Ping(ctx); err != nil {
+			vl.Error = err.Error()
+		} else {
+			vl.OK = true
+		}
+	}()
 	go func() {
 		defer wg.Done()
 		if err := s.stalwart.Ready(ctx); err != nil {
@@ -209,7 +230,10 @@ func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request, _ *session
 		}
 	}()
 	wg.Wait()
-	writeJSON(w, http.StatusOK, map[string]any{"stalwart": st, "victoriametrics": vm, "version": s.version})
+	writeJSON(w, http.StatusOK, map[string]any{
+		"stalwart": st, "victoriametrics": vm, "victorialogs": vl,
+		"webhook": s.events.Stats(), "version": s.version,
+	})
 }
 
 func (s *Server) handleOverview(w http.ResponseWriter, r *http.Request, _ *session.Session) {

@@ -67,6 +67,7 @@ export default function Layout({ me, route, navigate, onLogout, children }) {
         <div className="sidebar-foot">
           <StatusDot label="Stalwart" state={status?.stalwart} />
           <StatusDot label="Metriken" state={status?.victoriametrics} />
+          <StatusDot label="Ereignisse" state={status?.victorialogs?.ok === false ? status.victorialogs : (status?.webhook?.received > 0 ? { ok: true } : null)} />
           <div className="user">
             <div className="avatar">{(me.user || '?').slice(0, 1).toUpperCase()}</div>
             <div className="user-meta">

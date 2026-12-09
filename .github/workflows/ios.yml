@@ -1,0 +1,59 @@
+name: iOS
+
+on:
+  push:
+    branches: [main]
+    paths: ["ios/**", ".github/workflows/ios.yml"]
+    tags: ["postwart-v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - name: Xcode
+        run: |
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+      - name: XcodeGen
+        run: brew install xcodegen
+      - name: Projekt erzeugen
+        working-directory: ios
+        run: xcodegen generate
+      - name: Bauen (ohne Signatur)
+        working-directory: ios
+        run: |
+          set -o pipefail
+          xcodebuild -project Postwart.xcodeproj -target Postwart -configuration Release -sdk iphoneos \
+            SYMROOT="$PWD/build" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            CURRENT_PROJECT_VERSION="${{ github.run_number }}" build 2>&1 | tee build.log | grep -E "error:|warning: unre|BUILD" || true
+          test -d build/Release-iphoneos/Postwart.app || (grep -E "error" build.log | head -50; exit 1)
+      - name: IPA packen
+        working-directory: ios
+        run: |
+          mkdir -p Payload
+          cp -R build/Release-iphoneos/Postwart.app Payload/
+          zip -qry Postwart.ipa Payload
+          ls -lh Postwart.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Postwart-ipa
+          path: ios/Postwart.ipa
+      - name: Release (Tag)
+        if: startsWith(github.ref, 'refs/tags/postwart-v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: ios/Postwart.ipa
+      - name: Release „postwart-latest“ (main)
+        if: github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: postwart-latest
+          name: Postwart (aktueller Stand)
+          prerelease: true
+          body: Automatisch gebaute, unsignierte IPA vom letzten Stand auf main. Mit Feather signieren.
+          files: ios/Postwart.ipa

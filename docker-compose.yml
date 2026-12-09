@@ -12,6 +12,8 @@ services:
     # Läuft Caddy selbst in Docker, diese Zeile entfernen und unten das Netzwerk eintragen.
     ports:
       - "127.0.0.1:8090:8080"
+    volumes:
+      - dash-data:/data
     depends_on:
       - victoriametrics
       - victorialogs
@@ -49,6 +51,7 @@ services:
       - default
 
 volumes:
+  dash-data:
   vm-data:
   vl-data:
 

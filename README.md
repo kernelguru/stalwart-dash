@@ -18,8 +18,8 @@ Die Daten kommen ausschließlich über offizielle Schnittstellen von Stalwart:
 | 1 | Backend, Login mit Stalwart-Admin, Metriken, Übersichts-Dashboard | ✅ |
 | 2 | Mail-Verlauf pro Nachricht (90 Tage), Live-Logs, Sicherheitsseite | ✅ |
 | 3 | Verwaltung: Konten, Postfächer, Domains, Queue, Exchange, Server-Einstellungen | ✅ |
-| 4 | iOS-App (SwiftUI, Liquid Glass), Build als unsignierte IPA | offen |
-| 5 | Alerts, Push, Widget | offen |
+| 4 | iOS-App **Postwart** (SwiftUI, Liquid Glass), Build als unsignierte IPA | ✅ |
+| 5 | Alarme per Gotify (Push aufs iPhone über iGotify) | ✅ |
 
 ## Installation
 
@@ -84,6 +84,68 @@ Für Konten mit Zwei-Faktor-Anmeldung einen API-Schlüssel (`API_…`) aus dem S
 Passwörter werden nicht gespeichert, nur im RAM für die Dauer der Sitzung (`SESSION_TTL`, Standard 12 h).
 Nach 5 Fehlversuchen pro Minute und IP wird der Login kurz gesperrt.
 
+## Alarme per Gotify
+
+Das Dashboard prüft jede Minute: Stalwart und Metriken erreichbar, keine Webhook-Ereignisse mehr, Queue-Länge,
+Bounces, verzögerte Zustellungen, Abweisungen, Fehl-Logins und neue IP-Sperren. Schwellen, Erinnerung und
+Entwarnung stellst du unter **Alarme** ein (Web-GUI und App). Die Einstellungen liegen im Volume `/data`.
+
+Gotify und der iGotify-Assistent (für echte Push-Nachrichten aufs iPhone mit der App
+[iGotify](https://apps.apple.com/app/igotify/id6473452512)) passen in denselben Compose-Stack:
+
+```yaml
+  gotify:
+    image: gotify/server
+    container_name: gotify
+    restart: unless-stopped
+    environment:
+      GOTIFY_DEFAULTUSER_PASS: ${GOTIFY_ADMIN_PASSWORD}
+      TZ: Europe/Berlin
+    volumes:
+      - gotify-data:/app/data
+    networks: [mailnet]
+
+  igotify:
+    image: ghcr.io/androidseb25/igotify-notification-assist:latest
+    container_name: igotify
+    restart: unless-stopped
+    environment:
+      GOTIFY_REGISTRATION_URLS: "https://gotify.klemenz.me|http://gotify"
+    volumes:
+      - igotify-data:/app/data
+    depends_on: [gotify]
+    networks: [mailnet]
+```
+
+Caddy:
+
+```
+gotify.klemenz.me {
+	reverse_proxy gotify:80
+}
+igotify.klemenz.me {
+	reverse_proxy igotify:8080
+}
+```
+
+1. In Gotify (`https://gotify.klemenz.me`, Benutzer `admin`) unter **Apps** eine App „Stalwart“ anlegen und das Token kopieren.
+2. Im Dashboard unter **Alarme**: Gotify-URL `http://gotify` (intern) und das Token eintragen, speichern, Testnachricht schicken.
+3. In iGotify auf dem iPhone: Gotify-Server `https://gotify.klemenz.me` und als Assistent `https://igotify.klemenz.me` eintragen.
+
+## iOS-App Postwart
+
+SwiftUI-App für iOS 26 mit den Funktionen der Web-GUI: Übersicht mit Diagramm, Mail-Verlauf mit Zeitleiste,
+Live-Logs, Sicherheit, Alarme, Queue, Konten/Gruppen/Verteiler, Domains mit DNS-Einträgen und Exchange.
+Die Zugangsdaten liegen im Schlüsselbund, optional mit Face ID gesperrt; läuft die Sitzung ab, meldet sich die
+App selbst neu an. Die Server-Einstellungen (allgemeiner Editor) gibt es nur in der Web-GUI.
+
+Gebaut wird per GitHub Actions (`.github/workflows/ios.yml`) als unsignierte IPA:
+
+- jeder Push auf `main` mit Änderungen unter `ios/` aktualisiert das Release **postwart-latest**
+- ein Tag `postwart-v1.0.0` erzeugt ein festes Release
+
+Die IPA mit Feather signieren und installieren. Lokal bauen: `cd ios && xcodegen generate` und `Postwart.xcodeproj` öffnen.
+
 ## Konfiguration
 
 | Variable | Standard | Bedeutung |
@@ -93,6 +155,9 @@ Nach 5 Fehlversuchen pro Minute und IP wird der Login kurz gesperrt.
 | `VM_URL` | `http://victoriametrics:8428` | VictoriaMetrics |
 | `VL_URL` | `http://victorialogs:9428` | VictoriaLogs |
 | `WEBHOOK_SECRET` | – | HMAC-Schlüssel für die Stalwart-Webhooks |
+| `DATA_DIR` | `/data` | Ablage für Alarm-Einstellungen und -Verlauf (Volume) |
+| `GOTIFY_URL` / `GOTIFY_TOKEN` | – | Vorgabe für Gotify, in der Oberfläche änderbar |
+| `PUBLIC_URL` | – | Adresse des Dashboards, wird als Link in Alarme gesetzt |
 | `METRIC_PREFIX` | `stalwart_` | Präfix der Metriknamen |
 | `SCRAPE_JOB` | `stalwart` | `job` aus `deploy/scrape.yml` |
 | `SESSION_TTL` | `12h` | Gültigkeit der Anmeldung |
@@ -119,6 +184,8 @@ Anmeldung per Cookie (Web) oder `Authorization: Bearer <token>` (App). Das Token
 | `GET` | `/api/v1/security?range=` | auffällige IPs, Konten, Domains, Sperren |
 | `GET` | `/api/v1/webhook` | Webhook-Status |
 | `POST` | `/api/v1/webhook/setup` | Webhook in Stalwart anlegen/aktualisieren |
+| `GET`/`PUT` | `/api/v1/alerts` | Alarm-Einstellungen, Zustand, Verlauf |
+| `POST` | `/api/v1/alerts/test` | Testnachricht an Gotify |
 | `POST` | `/api/v1/jmap` | Verwaltungsaufrufe an Stalwart (`{methodCalls}`, nur `x:…`-Methoden, max. 32) |
 | `POST` | `/webhook/stalwart` | Empfang von Stalwart (HMAC, kein Login) |
 

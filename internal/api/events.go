@@ -76,15 +76,19 @@ func (s *Server) handleMailDetail(w http.ResponseWriter, r *http.Request, _ *ses
 
 func (s *Server) handleLive(w http.ResponseWriter, r *http.Request, _ *session.Session) {
 	since, _ := strconv.ParseUint(r.URL.Query().Get("since"), 10, 64)
+	hide := !showChallenges(r)
 	evs, seq := s.events.Ring.Since(since, 500)
 	// Nach einem Neustart ist der Ringpuffer leer: die letzte Stunde aus VictoriaLogs holen.
 	if since == 0 && len(evs) == 0 {
 		ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 		defer cancel()
-		if hist, err := s.events.Search(ctx, events.LogFilter{Range: time.Hour, Limit: 200}); err == nil {
+		if hist, err := s.events.Search(ctx, events.LogFilter{Range: time.Hour, Limit: 200, HideChallenges: hide}); err == nil {
 			slices.Reverse(hist)
 			evs = hist
 		}
+	}
+	if hide {
+		evs = slices.DeleteFunc(slices.Clone(evs), func(e events.Event) bool { return e[events.FEvent] == events.EvAuthChallenge })
 	}
 	if evs == nil {
 		evs = []events.Event{}
@@ -107,6 +111,8 @@ func (s *Server) handleSearch(w http.ResponseWriter, r *http.Request, _ *session
 		Text:   q.Get("q"),
 		Groups: groups,
 		Limit:  limit,
+		// Standard: ausblenden; mit ?challenges=1 anzeigen.
+		HideChallenges: !showChallenges(r),
 	})
 	if err != nil {
 		writeError(w, http.StatusBadGateway, err.Error())
@@ -116,6 +122,12 @@ func (s *Server) handleSearch(w http.ResponseWriter, r *http.Request, _ *session
 		evs = []events.Event{}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"events": evs})
+}
+
+// showChallenges: Auth-Challenges (401 vor dem Login) sind standardmäßig ausgeblendet.
+func showChallenges(r *http.Request) bool {
+	v := r.URL.Query().Get("challenges")
+	return v == "1" || v == "true"
 }
 
 // ---------- Sicherheit ----------

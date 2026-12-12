@@ -222,7 +222,16 @@ func (w *Watcher) evaluate(ctx context.Context, cfg Config) map[string]result {
 	threshold("queueLength", fmt.Sprintf("sum(last_over_time(%squeue_messages[10m])) or vector(0)", p))
 	threshold("bounces", fmt.Sprintf("sum(increase(%sdelivery_dsn_perm_fail_total[1h])) or vector(0)", p))
 	threshold("deferred", fmt.Sprintf("sum(increase(%sdelivery_failed_total[1h])) or vector(0)", p))
-	threshold("authFailed", fmt.Sprintf("sum(increase(%sauth_failed_total[1h])) or vector(0)", p))
+	// Fehl-Logins: aus den Ereignissen zählen, weil die Metrik auth_failed_total
+	// auch Auth-Challenges (401 vor dem Login) enthält. Ohne Webhook bleibt die Metrik.
+	if r := cfg.Rules["authFailed"]; r.Enabled && w.deps.Events.HasSecret() {
+		now := time.Now()
+		counts, err := w.deps.Events.CountByEvent(ctx, now.Add(-time.Hour), now, []string{"auth.failed"})
+		v := counts["auth.failed"]
+		res["authFailed"] = result{firing: err == nil && v > r.Threshold, value: v, err: err}
+	} else {
+		threshold("authFailed", fmt.Sprintf("sum(increase(%sauth_failed_total[1h])) or vector(0)", p))
+	}
 	threshold("rejections", fmt.Sprintf(`sum(increase({__name__=~"%s(smtp_relay_not_allowed|smtp_mailbox_does_not_exist|smtp_too_many_invalid_rcpt|smtp_mail_from_unauthorized|smtp_mail_from_unauthenticated|smtp_message_too_large|security_ip_blocked)_total"}[1h])) or vector(0)`, p))
 	return res
 }

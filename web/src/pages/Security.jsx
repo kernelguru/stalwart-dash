@@ -8,7 +8,7 @@ import { num } from '../format.js';
 
 const RANGES = [['24h', '24 Std.'], ['7d', '7 Tage'], ['30d', '30 Tage'], ['90d', '90 Tage']];
 
-const toItems = (list) => list.map((c) => ({ key: c.key, label: c.key, value: c.count }));
+const toItems = (list) => list.map((c) => ({ key: c.key, label: c.proxy ? `${c.key} (über ${c.proxy})` : c.key, value: c.count }));
 
 export default function Security() {
   const [range, setRange] = useState('24h');

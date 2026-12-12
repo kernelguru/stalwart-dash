@@ -17,6 +17,7 @@ import (
 type Service struct {
 	VL     *VLogs
 	Ring   *Ring
+	Class  *Classifier
 	secret []byte
 
 	received atomic.Int64
@@ -25,8 +26,34 @@ type Service struct {
 	lastErr  string
 }
 
-func NewService(vlURL, secret string) *Service {
-	return &Service{VL: NewVLogs(vlURL), Ring: NewRing(3000), secret: []byte(secret)}
+func NewService(vlURL, secret string, cls *Classifier) *Service {
+	if cls == nil {
+		cls = NewClassifier(nil, "")
+	}
+	return &Service{VL: NewVLogs(vlURL), Ring: NewRing(3000), Class: cls, secret: []byte(secret)}
+}
+
+// classify ordnet Ereignisse ein und erneuert die Volltextzeile.
+func (s *Service) classify(evs []Event) {
+	for _, e := range evs {
+		s.Class.Apply(e)
+		if e[FEvent] == EvAuthChallenge || e[FViaProxy] != "" {
+			e[FMsg] = summary(e)
+		}
+	}
+}
+
+// query fragt VictoriaLogs ab und ordnet auch ältere Einträge neu ein.
+func (s *Service) query(ctx context.Context, q string, limit int) ([]Event, error) {
+	evs, err := s.VL.Query(ctx, q, limit)
+	if err == nil {
+		for _, e := range evs {
+			if e[FEvent] != "" {
+				s.Class.Apply(e)
+			}
+		}
+	}
+	return evs, err
 }
 
 func (s *Service) HasSecret() bool { return len(s.secret) > 0 }
@@ -67,6 +94,7 @@ func (s *Service) WebhookHandler() http.Handler {
 			http.Error(w, "ungültiges JSON", http.StatusBadRequest)
 			return
 		}
+		s.classify(evs)
 		ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
 		defer cancel()
 		if err := s.VL.Insert(ctx, evs); err != nil {

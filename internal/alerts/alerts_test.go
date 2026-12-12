@@ -55,7 +55,7 @@ func TestWatcherFiresAndResolves(t *testing.T) {
 
 	w := New(t.TempDir(), Deps{
 		Stalwart: stalwart.New(st.URL, false), VM: metrics.NewVM(vm.URL),
-		Events: events.NewService("http://127.0.0.1:1", ""), Prefix: "stalwart_", ScrapeJob: "stalwart",
+		Events: events.NewService("http://127.0.0.1:1", "", nil), Prefix: "stalwart_", ScrapeJob: "stalwart",
 	}, gotify.URL, "tok")
 
 	w.check(context.Background())

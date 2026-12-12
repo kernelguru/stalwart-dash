@@ -163,6 +163,8 @@ Die IPA mit Feather signieren und installieren. Lokal bauen: `cd ios && xcodegen
 | `SESSION_TTL` | `12h` | Gültigkeit der Anmeldung |
 | `COOKIE_SECURE` | `true` | Cookie nur über HTTPS |
 | `TRUST_PROXY` | `true` | Client-IP aus `X-Forwarded-For` (Caddy) |
+| `PROXY_IPS` | – | IPs des Reverse-Proxys vor Stalwart (kommagetrennt); Ereignisse mit dieser IP werden als „über …“ markiert |
+| `PROXY_NAME` | `Proxy` | Anzeigename dafür, z. B. `Caddy` |
 | `STALWART_METRICS_*` | – | Ziel und Zugangsdaten für den Prometheus-Scrape |
 
 ## API (für Web-GUI und App)
@@ -213,3 +215,11 @@ Das Backend ist reines Go ohne externe Abhängigkeiten, die Web-GUI React mit es
 ## Lizenz
 
 Stalwart wird nicht verändert, das Dashboard nutzt nur dessen offizielle Schnittstellen.
+
+### Login-Anforderungen (Auth-Challenges)
+
+Viele Clients (iOS-Kalender/-Kontakte, ActiveSync, Autodiscover, Webmail) schicken die erste Anfrage ohne Zugangsdaten, bekommen ein 401 und melden sich danach richtig an. Stalwart protokolliert das als `auth.failed` mit „Missing Authorization header“. Das Dashboard führt diese Einträge als eigenen Typ `auth.challenge`:
+
+- in Logs (Web und App) standardmäßig ausgeblendet, einblendbar über „Login-Anforderungen“ (API: `?challenges=1`)
+- nicht mitgezählt bei Fehl-Logins, auffälligen IPs, der Kachel „Fehl-Logins“ und dem Alarm „Fehl-Logins“ (bei aktivem Webhook aus den Ereignissen statt aus der Metrik `auth_failed_total`, die Challenges mitzählt)
+- ältere, noch als `auth.failed` gespeicherte Einträge werden beim Lesen genauso eingeordnet

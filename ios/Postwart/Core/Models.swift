@@ -111,6 +111,8 @@ struct LiveResponse: Decodable { let seq: UInt64; let events: [Event] }
 struct CountItem: Decodable, Identifiable, Hashable {
     let key: String
     let count: Int
+    /// Name des Reverse-Proxys, wenn `key` dessen IP ist (z. B. "Caddy").
+    let proxy: String?
     var id: String { key }
 }
 

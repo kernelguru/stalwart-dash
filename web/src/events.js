@@ -60,6 +60,7 @@ const L = {
   'spam.classify': ['Spamfilter-Bewertung', 'info'],
   'auth.success': ['Anmeldung erfolgreich', 'ok'],
   'auth.failed': ['Anmeldung fehlgeschlagen', 'bad'],
+  'auth.challenge': ['Login angefordert (401)', 'muted'],
   'auth.too-many-attempts': ['Zu viele Anmeldeversuche', 'bad'],
   'auth.error': ['Anmeldefehler', 'bad'],
   'security.authentication-ban': ['IP gesperrt (Logins)', 'bad'],
@@ -87,12 +88,13 @@ export const GROUPS = [
 const HIDDEN = new Set(['_time', '_msg', '_stream', '_stream_id', 'event', 'group', 'eventId', 'source', 'client_ip']);
 
 // Reihenfolge der wichtigsten Felder zuerst.
-const ORDER = ['from', 'to', 'accountName', 'remoteIp', 'ip', 'hostname', 'domain', 'code', 'details', 'reason', 'result', 'size', 'queueId', 'spanId'];
+const ORDER = ['from', 'to', 'accountName', 'remoteIp', 'ip', 'via_proxy', 'hostname', 'domain', 'code', 'details', 'reason', 'result', 'size', 'queueId', 'spanId'];
 const FIELD_LABELS = {
   from: 'Von', to: 'An', accountName: 'Konto', remoteIp: 'IP', ip: 'IP', hostname: 'Host', domain: 'Domain',
   code: 'Code', details: 'Details', reason: 'Grund', result: 'Ergebnis', size: 'Größe', queueId: 'Queue-ID',
   spanId: 'Span', listenerId: 'Listener', elapsed: 'Dauer', total: 'Gesamt', id: 'ID', messageId: 'Message-ID',
   subject: 'Betreff', localPort: 'Port', remotePort: 'Quellport', tls: 'TLS', attempt: 'Versuch',
+  via_proxy: 'Über', origEvent: 'Original',
 };
 
 export const eventFields = (ev) => {

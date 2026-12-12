@@ -40,7 +40,7 @@ type Server struct {
 func New(cfg *config.Config, static fs.FS, version string) *Server {
 	vm := metrics.NewVM(cfg.VMURL)
 	st := stalwart.New(cfg.StalwartURL, cfg.StalwartInsecure)
-	ev := events.NewService(cfg.VLURL, cfg.WebhookSecret)
+	ev := events.NewService(cfg.VLURL, cfg.WebhookSecret, events.NewClassifier(cfg.ProxyIPs, cfg.ProxyName))
 	return &Server{
 		cfg:      cfg,
 		sessions: session.NewStore(cfg.SessionTTL),

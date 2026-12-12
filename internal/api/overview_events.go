@@ -23,6 +23,11 @@ var eventCards = map[string][]string{
 	"rateLimit":    {"smtp.rate-limit-exceeded", "smtp.concurrency-limit-exceeded", "queue.rate-limit-exceeded"},
 }
 
+// Kacheln, bei denen die Ereignisse maßgeblich sind: Die Stalwart-Metrik
+// auth_failed_total zählt auch Auth-Challenges (401 vor dem Login) mit und
+// wäre deshalb viel zu hoch.
+var eventAuthoritative = map[string]bool{"authFailed": true}
+
 // mergeEventCounts ergänzt die Metrik-Kacheln um gezählte Ereignisse. Es gilt der
 // größere Wert: Metriken reichen weiter zurück, Ereignisse sind vollständiger,
 // weil Stalwart eine Metrik erst nach dem ersten Vorkommen exportiert.
@@ -53,13 +58,14 @@ func (s *Server) mergeEventCounts(ctx context.Context, o *metrics.Overview) {
 			if !ok {
 				continue
 			}
-			if v := sum(cur, ts); v > cards[i].Value {
+			own := eventAuthoritative[cards[i].Key]
+			if v := sum(cur, ts); own || v > cards[i].Value {
 				cards[i].Value = v
 			}
 			cards[i].Present = true
 			if prev != nil {
 				pv := sum(prev, ts)
-				if cards[i].Previous == nil || pv > *cards[i].Previous {
+				if own || cards[i].Previous == nil || pv > *cards[i].Previous {
 					cards[i].Previous = &pv
 				}
 			}

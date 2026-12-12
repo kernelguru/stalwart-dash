@@ -112,7 +112,7 @@ func (s *Service) Mails(ctx context.Context, f MailFilter) (*MailPage, error) {
 		fetch = 500
 	}
 	q := join(timeRange(start, end), inFilter(FEvent, entryTypes), textFilter(f.Text)) + " | sort by (_time) desc"
-	entries, err := s.VL.Query(ctx, q, fetch)
+	entries, err := s.query(ctx, q, fetch)
 	if err != nil {
 		return nil, err
 	}
@@ -165,7 +165,7 @@ func (s *Service) Mails(ctx context.Context, f MailFilter) (*MailPage, error) {
 		go func() {
 			defer wg.Done()
 			q := join(timeRange(start, time.Now().Add(time.Minute)), inFilter("queueId", uniq(queueIDs)), inFilter(FEvent, statusTypes)) + " | sort by (_time) asc"
-			statusEv, err1 = s.VL.Query(ctx, q, 10000)
+			statusEv, err1 = s.query(ctx, q, 10000)
 		}()
 	}
 	if len(spanIDs) > 0 {
@@ -173,7 +173,7 @@ func (s *Service) Mails(ctx context.Context, f MailFilter) (*MailPage, error) {
 		go func() {
 			defer wg.Done()
 			q := join(timeRange(start.Add(-time.Hour), end), inFilter("spanId", uniq(spanIDs)), inFilter(FEvent, sessionTypes))
-			sessionEv, err2 = s.VL.Query(ctx, q, 10000)
+			sessionEv, err2 = s.query(ctx, q, 10000)
 		}()
 	}
 	wg.Wait()
@@ -301,7 +301,7 @@ func (s *Service) MailDetail(ctx context.Context, queueID, spanID string, around
 		around = time.Now()
 	}
 	q := join(timeRange(around.Add(-2*time.Hour), around.Add(7*24*time.Hour)), "("+strings.Join(or, " OR ")+")") + " | sort by (_time) asc"
-	return s.VL.Query(ctx, q, 2000)
+	return s.query(ctx, q, 2000)
 }
 
 // ---------- Logs ----------
@@ -312,6 +312,8 @@ type LogFilter struct {
 	Text   string
 	Groups []string
 	Limit  int
+	// HideChallenges blendet Auth-Challenges (401 vor dem Login) aus.
+	HideChallenges bool
 }
 
 func (s *Service) Search(ctx context.Context, f LogFilter) ([]Event, error) {
@@ -326,8 +328,12 @@ func (s *Service) Search(ctx context.Context, f LogFilter) ([]Event, error) {
 	if len(f.Groups) > 0 {
 		group = inFilter(FGroup, f.Groups)
 	}
-	q := join(timeRange(time.Now().Add(-f.Range), end), group, textFilter(f.Text)) + " | sort by (_time) desc"
-	return s.VL.Query(ctx, q, f.Limit)
+	var hide string
+	if f.HideChallenges {
+		hide = notChallenge
+	}
+	q := join(timeRange(time.Now().Add(-f.Range), end), group, textFilter(f.Text), hide) + " | sort by (_time) desc"
+	return s.query(ctx, q, f.Limit)
 }
 
 // ---------- Sicherheit ----------
@@ -335,6 +341,7 @@ func (s *Service) Search(ctx context.Context, f LogFilter) ([]Event, error) {
 type Count struct {
 	Key   string `json:"key"`
 	Count int64  `json:"count"`
+	Proxy string `json:"proxy,omitempty"` // gesetzt, wenn Key die IP des Reverse-Proxys ist
 }
 
 type Security struct {
@@ -363,7 +370,7 @@ func (s *Service) Security(ctx context.Context, rng time.Duration) *Security {
 	stats := func(dst *[]Count, filter, field string) {
 		defer wg.Done()
 		q := join(tr, filter, field+":*") + fmt.Sprintf(" | stats by (%s) count() hits | sort by (hits) desc | limit 15", field)
-		rows, err := s.VL.Query(ctx, q, 0)
+		rows, err := s.query(ctx, q, 0)
 		if err != nil {
 			fail(err)
 			return
@@ -372,7 +379,11 @@ func (s *Service) Security(ctx context.Context, rng time.Duration) *Security {
 		for _, r := range rows {
 			n, _ := strconv.ParseInt(r["hits"], 10, 64)
 			if r[field] != "" {
-				res = append(res, Count{Key: r[field], Count: n})
+				c := Count{Key: r[field], Count: n}
+				if field == FClientIP && s.Class.IsProxy(c.Key) {
+					c.Proxy = s.Class.ProxyName()
+				}
+				res = append(res, c)
 			}
 		}
 		mu.Lock()
@@ -380,12 +391,12 @@ func (s *Service) Security(ctx context.Context, rng time.Duration) *Security {
 		mu.Unlock()
 	}
 	wg.Add(4)
-	go stats(&out.TopIPs, inFilter(FEvent, append([]string{"auth.failed"}, banTypes...)), FClientIP)
-	go stats(&out.TopAccounts, exact(FEvent, "auth.failed"), "accountName")
+	go stats(&out.TopIPs, join(inFilter(FEvent, append([]string{"auth.failed"}, banTypes...)), "NOT "+challengeFilter), FClientIP)
+	go stats(&out.TopAccounts, join(exact(FEvent, "auth.failed"), "NOT "+challengeFilter), "accountName")
 	go stats(&out.FailedDomains, inFilter(FEvent, []string{"smtp.dmarc-fail", "smtp.spf-from-fail", "smtp.dkim-fail"}), "domain")
 	go func() {
 		defer wg.Done()
-		rows, err := s.VL.Query(ctx, join(tr, inFilter(FEvent, banTypes))+" | sort by (_time) desc", 50)
+		rows, err := s.query(ctx, join(tr, inFilter(FEvent, banTypes))+" | sort by (_time) desc", 50)
 		if err != nil {
 			fail(err)
 			return
@@ -426,13 +437,14 @@ func uniq(in []string) []string {
 func (s *Service) BansSince(ctx context.Context, since time.Time) ([]Event, error) {
 	types := []string{"security.authentication-ban", "security.abuse-ban", "security.scan-ban", "security.loiter-ban"}
 	q := join(timeRange(since, time.Now().Add(time.Minute)), inFilter(FEvent, types)) + " | sort by (_time) asc"
-	return s.VL.Query(ctx, q, 200)
+	return s.query(ctx, q, 200)
 }
 
-// CountByEvent zählt Ereignisse je Typ im Zeitraum.
+// CountByEvent zählt Ereignisse je Typ im Zeitraum. Auth-Challenges, die noch
+// als auth.failed gespeichert sind, zählen nicht als Fehl-Login.
 func (s *Service) CountByEvent(ctx context.Context, start, end time.Time, types []string) (map[string]float64, error) {
-	q := join(timeRange(start, end), inFilter(FEvent, types)) + " | stats by (event) count() hits"
-	rows, err := s.VL.Query(ctx, q, 0)
+	q := join(timeRange(start, end), inFilter(FEvent, types), "NOT "+challengeFilter) + " | stats by (event) count() hits"
+	rows, err := s.query(ctx, q, 0)
 	if err != nil {
 		return nil, err
 	}

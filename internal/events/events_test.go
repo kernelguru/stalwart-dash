@@ -38,7 +38,7 @@ func TestParsePayload(t *testing.T) {
 }
 
 func TestSignature(t *testing.T) {
-	s := NewService("http://127.0.0.1:1", "geheim")
+	s := NewService("http://127.0.0.1:1", "geheim", nil)
 	mac := hmac.New(sha256.New, []byte("geheim"))
 	mac.Write([]byte(sample))
 	sig := base64.StdEncoding.EncodeToString(mac.Sum(nil))
@@ -74,5 +74,32 @@ func TestRing(t *testing.T) {
 	evs, _ = r.Since(3, 0)
 	if len(evs) != 1 || evs[0]["n"] != "4" {
 		t.Fatalf("since 3: %v", evs)
+	}
+}
+
+func TestClassifier(t *testing.T) {
+	c := NewClassifier([]string{"172.30.0.4"}, "Caddy")
+
+	ch := Event{FEvent: "auth.failed", "details": "Missing Authorization header.", FClientIP: "172.30.0.4"}
+	c.Apply(ch)
+	if ch[FEvent] != EvAuthChallenge || ch[FOrigEvent] != "auth.failed" || ch[FViaProxy] != "Caddy" {
+		t.Fatalf("challenge: %v", ch)
+	}
+	c.Apply(ch) // idempotent
+	if ch[FEvent] != EvAuthChallenge || ch[FOrigEvent] != "auth.failed" {
+		t.Fatalf("zweites Apply: %v", ch)
+	}
+
+	real := Event{FEvent: "auth.failed", "reason": "Authentication failed", FClientIP: "109.91.183.113"}
+	c.Apply(real)
+	if real[FEvent] != "auth.failed" || real[FViaProxy] != "" {
+		t.Fatalf("echter Fehl-Login verändert: %v", real)
+	}
+}
+
+func TestChallengeFilter(t *testing.T) {
+	want := `NOT event:="auth.challenge" NOT (event:="auth.failed" details:"Missing Authorization header")`
+	if notChallenge != want {
+		t.Fatalf("\n got %s\nwant %s", notChallenge, want)
 	}
 }

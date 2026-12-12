@@ -17,6 +17,7 @@ export default function Logs() {
   const [events, setEvents] = useState([]);
   const [error, setError] = useState('');
   const [open, setOpen] = useState(null);
+  const [challenges, setChallenges] = useState(false);
   const seq = useRef(0);
   const pausedRef = useRef(false);
   pausedRef.current = paused;
@@ -30,7 +31,7 @@ export default function Logs() {
     const tick = async () => {
       if (pausedRef.current) return;
       try {
-        const r = await api(`/events/live?since=${seq.current}`);
+        const r = await api(`/events/live?since=${seq.current}${challenges ? '&challenges=1' : ''}`);
         if (!alive) return;
         seq.current = r.seq;
         if (r.events.length) {
@@ -47,17 +48,18 @@ export default function Logs() {
       alive = false;
       clearInterval(t);
     };
-  }, [mode]);
+  }, [mode, challenges]);
 
   // Verlauf: Suche in VictoriaLogs.
   useEffect(() => {
     if (mode === 'live') return undefined;
     const p = new URLSearchParams({ range: mode, q: text, groups: [...groups].join(','), limit: '500' });
+    if (challenges) p.set('challenges', '1');
     const t = setTimeout(() => {
       api(`/events?${p}`).then((r) => { setEvents(r.events); setError(''); }).catch((e) => setError(e.message));
     }, 300);
     return () => clearTimeout(t);
-  }, [mode, text, groups]);
+  }, [mode, text, groups, challenges]);
 
   // Im Live-Modus wird lokal gefiltert.
   const shown = useMemo(() => {
@@ -89,6 +91,11 @@ export default function Logs() {
         {GROUPS.map((g) => (
           <button key={g.key} className={`grp-chip grp-${g.key} ${groups.has(g.key) ? 'on' : ''}`} onClick={() => toggleGroup(g.key)}>{g.label}</button>
         ))}
+        <button
+          className={`grp-chip ${challenges ? 'on' : ''}`}
+          title="Erste Anfrage eines Clients ohne Zugangsdaten (401), danach folgt der eigentliche Login. Kein Angriff."
+          onClick={() => setChallenges((c) => !c)}
+        >Login-Anforderungen</button>
         {groups.size > 0 && <button className="btn-ghost small" onClick={() => setGroups(new Set())}><LuX /> Filter zurücksetzen</button>}
       </div>
       {error && <div className="alert"><LuTriangleAlert /> {error}</div>}

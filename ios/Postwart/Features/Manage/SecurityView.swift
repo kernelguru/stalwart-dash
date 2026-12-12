@@ -59,6 +59,9 @@ struct SecurityView: View {
                     }
                     HStack {
                         Text(i.key).font(.subheadline.monospaced()).lineLimit(1).textSelection(.enabled)
+                        if let proxy = i.proxy {
+                            Text("über \(proxy)").font(.caption).foregroundStyle(.secondary)
+                        }
                         Spacer()
                         Text("\(i.count)").bold().monospacedDigit()
                     }

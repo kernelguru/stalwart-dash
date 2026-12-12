@@ -9,6 +9,8 @@ struct LogsView: View {
     @State private var search = ""
     @State private var error: String?
     @State private var seq: UInt64 = 0
+    /// Auth-Challenges (401 vor dem Login) sind normal und standardmäßig ausgeblendet.
+    @State private var challenges = false
 
     private let modes = [("live", "Live"), ("1h", "1 Std."), ("24h", "24 Std."), ("7d", "7 Tage"), ("30d", "30 Tage"), ("90d", "90 Tage")]
 
@@ -39,6 +41,15 @@ struct LogsView: View {
                             }
                             .buttonStyle(.plain)
                         }
+                        Button { challenges.toggle() } label: {
+                            Text("Login-Anforderungen")
+                                .font(.caption.weight(.semibold))
+                                .padding(.horizontal, 10).padding(.vertical, 5)
+                                .foregroundStyle(.secondary)
+                                .background(Color.secondary.opacity(challenges ? 0.25 : 0.08), in: .capsule)
+                                .overlay(Capsule().stroke(Color.secondary.opacity(challenges ? 0.8 : 0)))
+                        }
+                        .buttonStyle(.plain)
                     }
                 }
                 .listRowBackground(Color.clear)
@@ -71,10 +82,10 @@ struct LogsView: View {
                     .pickerStyle(.menu)
             }
         }
-        .task(id: mode) {
+        .task(id: "\(mode)|\(challenges)") {
             if mode == "live" { await live() }
         }
-        .task(id: "\(mode)|\(search)|\(groups.sorted().joined(separator: ","))") {
+        .task(id: "\(mode)|\(search)|\(groups.sorted().joined(separator: ","))|\(challenges)") {
             guard mode != "live" else { return }
             try? await Task.sleep(for: .milliseconds(300))
             guard !Task.isCancelled else { return }
@@ -88,7 +99,7 @@ struct LogsView: View {
         while !Task.isCancelled {
             if !paused {
                 do {
-                    let r: LiveResponse = try await state.api.get("/api/v1/events/live", query: ["since": String(seq)])
+                    let r: LiveResponse = try await state.api.get("/api/v1/events/live", query: ["since": String(seq), "challenges": challenges ? "1" : "0"])
                     seq = r.seq
                     if !r.events.isEmpty { events = Array((r.events.reversed() + events).prefix(800)) }
                     error = nil
@@ -104,6 +115,7 @@ struct LogsView: View {
         do {
             let r: EventsResponse = try await state.api.get("/api/v1/events", query: [
                 "range": mode, "q": search, "groups": groups.sorted().joined(separator: ","), "limit": "500",
+                "challenges": challenges ? "1" : "0",
             ])
             events = r.events
             error = nil

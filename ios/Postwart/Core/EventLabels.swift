@@ -64,6 +64,7 @@ enum EventLabels {
         "spam.classify": ("Spamfilter-Bewertung", .info),
         "auth.success": ("Anmeldung erfolgreich", .ok),
         "auth.failed": ("Anmeldung fehlgeschlagen", .bad),
+        "auth.challenge": ("Login angefordert (401)", .muted),
         "auth.too-many-attempts": ("Zu viele Anmeldeversuche", .bad),
         "auth.error": ("Anmeldefehler", .bad),
         "security.authentication-ban": ("IP gesperrt (Logins)", .bad),
@@ -109,8 +110,10 @@ enum EventLabels {
         "remotePort": "Quellport",
         "tls": "TLS",
         "attempt": "Versuch",
+        "via_proxy": "Über",
+        "origEvent": "Original",
     ]
-    static let order: [String] = ["from", "to", "accountName", "remoteIp", "ip", "hostname", "domain", "code", "details", "reason", "result", "size", "queueId", "spanId"]
+    static let order: [String] = ["from", "to", "accountName", "remoteIp", "ip", "via_proxy", "hostname", "domain", "code", "details", "reason", "result", "size", "queueId", "spanId"]
     static let hidden: Set<String> = ["_time", "_msg", "_stream", "_stream_id", "event", "group", "eventId", "source", "client_ip"]
 
     /// Felder eines Ereignisses in sinnvoller Reihenfolge.
